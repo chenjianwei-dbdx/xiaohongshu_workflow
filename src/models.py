@@ -9,6 +9,8 @@ class Author(BaseModel):
     """作者信息"""
     id: str
     name: str
+    avatar: str = ""
+    followers: int = 0
 
 
 class Note(BaseModel):

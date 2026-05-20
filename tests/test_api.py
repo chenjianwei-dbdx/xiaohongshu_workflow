@@ -3,13 +3,14 @@
 import pytest
 from fastapi.testclient import TestClient
 from pathlib import Path
-from src.api import app, init_workflow
+from src.api import app, init_workflow, init_workflow_engine
 
 
 @pytest.fixture
 def client(tmp_path):
     """初始化测试客户端"""
     init_workflow(root=tmp_path, api_key="test-key")
+    init_workflow_engine(tmp_path)
     return TestClient(app)
 
 
@@ -242,3 +243,141 @@ class TestIntegration:
         data = response.json()
         assert "id" in data
         assert data["style_applied"] == "集成测试博主"
+
+
+# ==================== 工作流 API 测试 ====================
+
+class TestWorkflowAPI:
+    """测试工作流管理 API"""
+
+    def test_create_workflow(self, client):
+        """测试创建工作流"""
+        response = client.post(
+            "/workflows",
+            json={
+                "name": "测试工作流",
+                "config": {
+                    "scrape": {"mode": "search"},
+                    "analyze": {},
+                    "generate": {},
+                    "image": {},
+                    "publish": {}
+                }
+            }
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert "workflow_id" in data
+        assert data["status"] == "pending"
+        assert "nodes" in data
+
+    def test_list_workflows(self, client):
+        """测试列出工作流"""
+        # 先创建一个工作流
+        client.post(
+            "/workflows",
+            json={"name": "测试", "config": {}}
+        )
+
+        response = client.get("/workflows")
+        assert response.status_code == 200
+        data = response.json()
+        assert "workflows" in data
+
+    def test_get_workflow(self, client):
+        """测试获取工作流状态"""
+        # 创建工作流
+        create_response = client.post(
+            "/workflows",
+            json={"name": "获取测试", "config": {}}
+        )
+        workflow_id = create_response.json()["workflow_id"]
+
+        response = client.get(f"/workflows/{workflow_id}")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["workflow_id"] == workflow_id
+        assert "status" in data
+
+    def test_get_workflow_not_found(self, client):
+        """测试工作流不存在"""
+        response = client.get("/workflows/wf_not_exist")
+        assert response.status_code == 404
+
+    def test_delete_workflow(self, client):
+        """测试删除工作流"""
+        # 创建工作流
+        create_response = client.post(
+            "/workflows",
+            json={"name": "删除测试", "config": {}}
+        )
+        workflow_id = create_response.json()["workflow_id"]
+
+        response = client.delete(f"/workflows/{workflow_id}")
+        assert response.status_code == 200
+        data = response.json()
+        assert "message" in data
+
+    def test_run_workflow(self, client):
+        """测试运行工作流"""
+        # 创建工作流
+        create_response = client.post(
+            "/workflows",
+            json={"name": "运行测试", "config": {}}
+        )
+        workflow_id = create_response.json()["workflow_id"]
+
+        response = client.post(f"/workflows/{workflow_id}/run")
+        assert response.status_code == 200
+        data = response.json()
+        assert data["workflow_id"] == workflow_id
+        assert data["status"] == "running"
+
+    def test_stop_workflow(self, client):
+        """测试停止工作流"""
+        # 创建工作流
+        create_response = client.post(
+            "/workflows",
+            json={"name": "停止测试", "config": {}}
+        )
+        workflow_id = create_response.json()["workflow_id"]
+
+        response = client.post(f"/workflows/{workflow_id}/stop")
+        assert response.status_code == 200
+        data = response.json()
+        assert "message" in data
+
+
+class TestNodeAPI:
+    """测试节点操作 API"""
+
+    def test_list_available_nodes(self, client):
+        """测试列出可用节点"""
+        response = client.get("/nodes")
+        assert response.status_code == 200
+        data = response.json()
+        assert "nodes" in data
+        assert len(data["nodes"]) >= 5
+
+    def test_list_nodes_in_workflow(self, client):
+        """测试列出工作流节点"""
+        # 创建工作流
+        create_response = client.post(
+            "/workflows",
+            json={"name": "节点测试", "config": {}}
+        )
+        workflow_id = create_response.json()["workflow_id"]
+
+        response = client.get(f"/workflows/{workflow_id}/nodes")
+        assert response.status_code == 200
+        data = response.json()
+        assert "nodes" in data
+
+    def test_get_node_config(self, client):
+        """测试获取节点配置模板"""
+        response = client.get("/nodes/scraper/config")
+        assert response.status_code == 200
+        data = response.json()
+        assert "node" in data
+        assert data["node"] == "scraper"
+        assert "config" in data

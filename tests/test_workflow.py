@@ -309,3 +309,85 @@ class TestIntegration:
         content = workflow.get_content(result["id"])
         assert content is not None
         assert content.get("user_context") == "针对25-30岁职场新人"
+
+
+class TestWorkflowEngine:
+    """测试 WorkflowEngine 工作流引擎"""
+
+    def test_registry_singleton(self):
+        """测试全局注册表是单例"""
+        from src.registry import get_registry
+        registry1 = get_registry()
+        registry2 = get_registry()
+        assert registry1 is registry2
+
+    def test_registry_list_nodes(self):
+        """测试列出所有节点"""
+        from src.registry import get_registry
+        registry = get_registry()
+        nodes = registry.list_nodes()
+        expected_nodes = ["scraper", "analyzer", "generator", "image_generator", "publisher"]
+        for node in expected_nodes:
+            assert node in nodes
+
+    def test_workflow_engine_init(self):
+        """测试工作流引擎初始化"""
+        from src.workflow import WorkflowEngine
+        engine = WorkflowEngine()
+        assert engine.status == "idle"
+        assert len(engine.nodes) >= 5
+
+    def test_workflow_create(self):
+        """测试创建工作流"""
+        from src.workflow import WorkflowEngine
+        from src.models import WorkflowConfig
+        engine = WorkflowEngine()
+        config = WorkflowConfig(
+            name="测试工作流",
+            scrape={"mode": "search", "query": "测试"},
+            analyze={},
+            generate={},
+            image={},
+            publish={"account": "test"}
+        )
+        state = engine.create_workflow(config)
+        assert state.workflow_id.startswith("wf_")
+        assert state.status == "pending"
+        assert len(engine.node_instances) == 5
+
+    @pytest.mark.asyncio
+    async def test_workflow_run(self):
+        """测试运行工作流"""
+        from src.workflow import WorkflowEngine
+        from src.models import WorkflowConfig
+        engine = WorkflowEngine()
+        config = WorkflowConfig(
+            name="测试工作流",
+            scrape={"mode": "search", "query": "测试", "limit": 3},
+            analyze={},
+            generate={},
+            image={},
+            publish={"account": "test"}
+        )
+        state = engine.create_workflow(config)
+        result = await engine.run({"mode": "search", "query": "测试", "limit": 2})
+
+        # 应该成功完成所有节点
+        assert result.status == "completed"
+        assert "scraper" in result.results
+        assert "analyzer" in result.results
+        assert "generator" in result.results
+        assert "image_generator" in result.results
+        assert "publisher" in result.results
+
+    def test_workflow_get_node_result(self):
+        """测试获取节点输出"""
+        from src.workflow import WorkflowEngine
+        from src.models import WorkflowConfig
+        engine = WorkflowEngine()
+        config = WorkflowConfig(name="测试", scrape={}, analyze={}, generate={}, image={}, publish={})
+        engine.create_workflow(config)
+
+        # scraper 节点应该返回 notes
+        result = engine.get_node_result("scraper")
+        assert isinstance(result, dict)

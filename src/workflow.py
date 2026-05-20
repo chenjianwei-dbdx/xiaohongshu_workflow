@@ -238,3 +238,150 @@ class Workflow:
         """获取时间戳"""
         from datetime import datetime
         return datetime.now().strftime("%Y%m%d%H%M%S")
+
+
+from datetime import datetime as dt
+from typing import Optional, List, Any, Dict
+from pathlib import Path
+
+from .models import WorkflowState, WorkflowConfig
+from .registry import get_registry, setup_default_nodes
+
+
+class WorkflowEngine:
+    """工作流引擎 - 编排和管理工作流执行"""
+
+    def __init__(self, root: Path = None):
+        self.root = root or Path(".")
+        self.registry = get_registry()
+
+        # 工作流状态
+        self.current_workflow: Optional[WorkflowState] = None
+        self.node_instances: Dict[str, Any] = {}
+
+        # 确保节点已注册
+        setup_default_nodes()
+
+    @property
+    def status(self) -> str:
+        """获取当前状态"""
+        if self.current_workflow:
+            return self.current_workflow.status
+        return "idle"
+
+    @property
+    def nodes(self) -> List[str]:
+        """获取所有节点名称"""
+        return self.registry.list_nodes()
+
+    def create_workflow(self, config: WorkflowConfig) -> WorkflowState:
+        """创建工作流"""
+        workflow_id = f"wf_{dt.now().strftime('%Y%m%d_%H%M%S')}"
+
+        state = WorkflowState(
+            workflow_id=workflow_id,
+            status="pending",
+            results={}
+        )
+
+        self.current_workflow = state
+
+        # 初始化节点
+        self._init_nodes(config)
+
+        return state
+
+    def _init_nodes(self, config: WorkflowConfig):
+        """初始化节点实例"""
+        node_order = ["scraper", "analyzer", "generator", "image_generator", "publisher"]
+
+        config_map = {
+            "scraper": config.scrape,
+            "analyzer": config.analyze,
+            "generator": config.generate,
+            "image_generator": config.image,
+            "publisher": config.publish
+        }
+
+        for node_name in node_order:
+            node_config = config_map.get(node_name, {})
+            factory = self.registry.get(node_name)
+            if factory:
+                self.node_instances[node_name] = factory(node_config)
+
+    async def run(self, input_data: Dict = None) -> WorkflowState:
+        """运行工作流"""
+        if not self.current_workflow:
+            raise RuntimeError("No workflow created")
+
+        workflow = self.current_workflow
+        workflow.status = "running"
+        workflow.updated_at = dt.now()
+
+        # 定义节点顺序和连接
+        node_order = ["scraper", "analyzer", "generator", "image_generator", "publisher"]
+
+        # 数据流
+        current_data = input_data or {}
+
+        try:
+            for node_name in node_order:
+                workflow.current_node = node_name
+
+                node = self.node_instances.get(node_name)
+                if not node:
+                    raise RuntimeError(f"Node {node_name} not initialized")
+
+                # 执行节点
+                result = await node.run(current_data)
+
+                # 存储结果
+                workflow.results[node_name] = result.data
+
+                if not result.success:
+                    workflow.status = "failed"
+                    workflow.error = result.error
+                    workflow.updated_at = dt.now()
+                    return workflow
+
+                # 保留 generator 节点的 title/content 等关键数据
+                if node_name == "generator":
+                    current_data = result.data.copy()
+                elif node_name == "image_generator":
+                    # image_generator 输出需要与 generator 的输出合并
+                    generator_data = workflow.results.get("generator", {})
+                    merged = generator_data.copy()
+                    merged.update(result.data)
+                    current_data = merged
+                else:
+                    current_data = result.data
+
+            # 所有节点成功
+            workflow.status = "completed"
+            workflow.current_node = ""
+
+        except Exception as e:
+            workflow.status = "failed"
+            workflow.error = str(e)
+
+        workflow.updated_at = dt.now()
+        return workflow
+
+    async def run_node(self, node_name: str, input_data: Dict) -> Dict:
+        """运行单个节点"""
+        node = self.node_instances.get(node_name)
+        if not node:
+            raise RuntimeError(f"Node {node_name} not found")
+
+        result = await node.run(input_data)
+        return result.data if result.success else {"error": result.error}
+
+    def get_workflow_state(self) -> Optional[WorkflowState]:
+        """获取当前工作流状态"""
+        return self.current_workflow
+
+    def get_node_result(self, node_name: str) -> Dict:
+        """获取节点输出"""
+        if self.current_workflow:
+            return self.current_workflow.results.get(node_name, {})
+        return {}

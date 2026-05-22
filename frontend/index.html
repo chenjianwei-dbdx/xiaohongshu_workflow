@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小红书爆款自动化工作流</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.min.js"></script>
+    <style>
+        :root {
+            --primary: #fe2c55;
+            --primary-light: #ff6b8a;
+            --bg: #1a1a2e;
+            --bg-light: #16213e;
+            --card-bg: rgba(255, 255, 255, 0.06);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --text: #ffffff;
+            --text-secondary: rgba(255, 255, 255, 0.7);
+            --border: rgba(255, 255, 255, 0.15);
+            --success: #52c41a;
+            --warning: #faad14;
+            --error: #ff4d4f;
+            --glass: rgba(255, 255, 255, 0.06);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, var(--bg) 0%, var(--bg-light) 100%);
+            color: var(--text);
+            min-height: 100vh;
+            position: relative;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+            color: white;
+            padding: 30px 20px;
+            border-radius: 16px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 24px rgba(254, 44, 85, 0.3);
+        }
+
+        header h1 {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .input-group input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.2s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-light);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 工作流进度 */
+        .workflow-steps {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            position: relative;
+        }
+
+        .workflow-steps::before {
+            content: '';
+            position: absolute;
+            top: 24px;
+            left: 40px;
+            right: 40px;
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+        }
+
+        .step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .step-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: white;
+            border: 4px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-bottom: 8px;
+            transition: all 0.3s;
+        }
+
+        .step-name {
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-align: center;
+            max-width: 80px;
+        }
+
+        .step.completed .step-icon {
+            background: var(--success);
+            border-color: var(--success);
+            color: white;
+        }
+
+        .step.running .step-icon {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+            animation: pulse 1.5s infinite;
+        }
+
+        .step.failed .step-icon {
+            background: var(--error);
+            border-color: var(--error);
+            color: white;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .step-progress {
+            width: 100%;
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .step-progress-bar {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 2px;
+            transition: width 0.3s;
+        }
+
+        /* 进度条 */
+        .overall-progress {
+            margin: 20px 0;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary) 0%, var(--primary-light) 100%);
+            border-radius: 4px;
+            transition: width 0.5s;
+        }
+
+        /* 结果展示 */
+        .result-section {
+            margin-top: 20px;
+            padding: 16px;
+            background: #fafafa;
+            border-radius: 8px;
+        }
+
+        .result-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+
+        .result-content {
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .result-image {
+            max-width: 200px;
+            border-radius: 8px;
+            margin-top: 12px;
+        }
+
+        /* 登录状态 */
+        .login-status {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: #f0f0f0;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .login-status.logged-in {
+            background: #f6ffed;
+            border: 1px solid #b7eb8f;
+        }
+
+        .login-status.not-logged-in {
+            background: #fff2e8;
+            border: 1px solid #ffbb96;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--warning);
+        }
+
+        .status-dot.online {
+            background: var(--success);
+        }
+
+        .qrcode-container {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .qrcode-container img {
+            max-width: 250px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        /* 标签 */
+        .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .tag {
+            padding: 4px 12px;
+            background: var(--primary);
+            color: white;
+            border-radius: 16px;
+            font-size: 12px;
+        }
+
+        /* 消息提示 */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 12px 24px;
+            background: #333;
+            color: white;
+            border-radius: 8px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+
+        .toast.success {
+            background: var(--success);
+        }
+
+        .toast.error {
+            background: var(--error);
+        }
+
+        /* 当前节点信息 */
+        .current-node {
+            padding: 16px;
+            background: linear-gradient(135deg, rgba(254, 44, 85, 0.1) 0%, rgba(255, 107, 138, 0.1) 100%);
+            border-radius: 8px;
+            border-left: 4px solid var(--primary);
+            margin-bottom: 16px;
+        }
+
+        .current-node-label {
+            font-size: 12px;
+            color: var(--primary);
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .current-node-name {
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .elapsed-time {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* 确认对话框 */
+        .confirm-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .confirm-modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+            margin: 20px;
+        }
+
+        .confirm-modal h3 {
+            color: var(--primary);
+            margin-bottom: 16px;
+            font-size: 18px;
+        }
+
+        .confirm-preview {
+            background: #fafafa;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+
+        .confirm-preview-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .confirm-preview-content {
+            font-size: 14px;
+            color: var(--text-secondary);
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            line-height: 1.6;
+        }
+
+        .confirm-preview-image {
+            max-width: 100%;
+            border-radius: 8px;
+            margin-top: 12px;
+        }
+
+        .confirm-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .btn-secondary {
+            background: #e5e5e5;
+            color: var(--text);
+        }
+
+        .btn-warning {
+            background: var(--warning);
+            color: white;
+        }
+
+        #vanta-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+    <div id="vanta-bg"></div>
+    <div class="container">
+        <header>
+            <h1>🎯 小红书爆款自动化工作流</h1>
+            <p>AI 驱动的内容创作与发布系统</p>
+        </header>
+
+        <!-- 登录状态 -->
+        <div id="loginStatus" class="login-status not-logged-in">
+            <div class="status-dot" id="statusDot"></div>
+            <span id="statusText">检查登录状态...</span>
+            <button class="btn" style="margin-left: auto; padding: 8px 16px; font-size: 12px;" onclick="triggerLogin()">
+                扫码登录
+            </button>
+        </div>
+
+        <!-- 二维码区域 -->
+        <div id="qrcodeContainer" class="card" style="display: none;">
+            <div class="qrcode-container">
+                <p style="margin-bottom: 16px; color: var(--text-secondary);">请使用小红书 APP 扫码登录</p>
+                <img id="qrcodeImage" src="" alt="登录二维码">
+                <p style="margin-top: 12px; font-size: 12px; color: var(--text-secondary);">
+                    扫码后请耐心等待，登录成功会自动关闭
+                </p>
+            </div>
+        </div>
+
+        <!-- 工作流卡片 -->
+        <div class="card">
+            <div class="card-title">🚀 启动工作流</div>
+
+            <div class="input-group">
+                <input type="text" id="searchQuery" placeholder="输入关键词，如：高中数学、学习方法" value="学习方法">
+                <input type="number" id="limit" placeholder="采集数" value="3" style="width: 80px; font-size: 12px;" title="采集爆款笔记数量">
+                <button class="btn btn-primary" id="startBtn" onclick="startWorkflow()">
+                    开始生成
+                </button>
+            </div>
+            <div style="font-size: 12px; color: var(--text-secondary); margin-top: 8px;">
+                💡 关键词用于搜索爆款笔记，数字表示采集数量
+            </div>
+        </div>
+
+        <!-- 当前节点 -->
+        <div id="currentNodeCard" class="card" style="display: none;">
+            <div class="current-node">
+                <div class="current-node-label">⚡ 正在执行</div>
+                <div class="current-node-name" id="currentNodeName">-</div>
+                <div class="elapsed-time" id="elapsedTime">-</div>
+            </div>
+        </div>
+
+        <!-- 进度 -->
+        <div class="card">
+            <div class="card-title">📊 工作流进度</div>
+
+            <div class="workflow-steps">
+                <div class="step" id="step-scraper">
+                    <div class="step-icon">📥</div>
+                    <div class="step-name">爆款采集</div>
+                    <div class="step-progress"><div class="step-progress-bar" style="width: 0%"></div></div>
+                </div>
+                <div class="step" id="step-analyzer">
+                    <div class="step-icon">🔍</div>
+                    <div class="step-name">爆款分析</div>
+                    <div class="step-progress"><div class="step-progress-bar" style="width: 0%"></div></div>
+                </div>
+                <div class="step" id="step-generator">
+                    <div class="step-icon">✍️</div>
+                    <div class="step-name">文案生成</div>
+                    <div class="step-progress"><div class="step-progress-bar" style="width: 0%"></div></div>
+                </div>
+                <div class="step" id="step-image_generator">
+                    <div class="step-icon">🖼️</div>
+                    <div class="step-name">图片生成</div>
+                    <div class="step-progress"><div class="step-progress-bar" style="width: 0%"></div></div>
+                </div>
+                <div class="step" id="step-publisher">
+                    <div class="step-icon">📤</div>
+                    <div class="step-name">上传发布</div>
+                    <div class="step-progress"><div class="step-progress-bar" style="width: 0%"></div></div>
+                </div>
+            </div>
+
+            <div class="overall-progress">
+                <div class="progress-info">
+                    <span>总体进度</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-bar-fill" id="progressBar" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 结果 -->
+        <div id="resultCard" class="card" style="display: none;">
+            <div class="card-title">✨ 生成结果</div>
+
+            <div id="titleSection" class="result-section" style="display: none;">
+                <div class="result-title">📌 标题</div>
+                <div class="result-content" id="titleResult">-</div>
+            </div>
+
+            <div id="contentSection" class="result-section" style="display: none;">
+                <div class="result-title">📝 正文</div>
+                <div class="result-content" id="contentResult">-</div>
+            </div>
+
+            <div id="tagsSection" class="result-section" style="display: none;">
+                <div class="result-title">🏷️ 标签</div>
+                <div class="tags" id="tagsResult"></div>
+            </div>
+
+            <div id="imageSection" class="result-section" style="display: none;">
+                <div class="result-title">🖼️ 封面图</div>
+                <img id="coverImage" class="result-image" src="" alt="封面">
+            </div>
+
+            <div id="publishSection" class="result-section" style="display: none;">
+                <div class="result-title">🚀 发布状态</div>
+                <div class="result-content" id="publishResult">-</div>
+            </div>
+        </div>
+
+        <!-- 发布确认对话框 -->
+        <div id="confirmModal" class="confirm-modal" style="display: none;">
+            <div class="confirm-modal-content">
+                <h3>⚠️ 确认发布到小红书？</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 16px;">
+                    以下内容将被发布到您的小红书账号
+                </p>
+
+                <div class="confirm-preview">
+                    <div class="confirm-preview-title" id="confirmTitle">-</div>
+                    <div class="confirm-preview-content" id="confirmContent">-</div>
+                    <img id="confirmImage" class="confirm-preview-image" style="display: none;" alt="封面">
+                    <div class="tags" id="confirmTags" style="margin-top: 12px;"></div>
+                </div>
+
+                <p style="color: var(--error); font-size: 12px; margin-bottom: 12px;">
+                    ⚠️ 发布后无法撤回，请确认内容正确！
+                </p>
+
+                <div class="confirm-buttons">
+                    <button class="btn btn-secondary" onclick="cancelPublish()">取消</button>
+                    <button class="btn btn-warning" onclick="confirmPublish()">确认发布</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // Vanta Net 背景初始化
+        VANTA.NET({
+            el: "#vanta-bg",
+            color: 0xfe2c55,
+            backgroundColor: 0x1a1a2e,
+            points: 80,
+            maxDistance: 150,
+            spacing: 15,
+            showDots: false
+        });
+
+        // API 基础 URL
+        const API_BASE = 'http://localhost:5555';
+
+        // 轮询状态
+        let pollInterval = null;
+        let startTime = null;
+        let pendingWorkflowId = null;
+        let pendingPreviewData = null;
+
+        // 显示 Toast
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast show ${type}`;
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // 显示确认对话框
+        function showConfirmModal(previewData) {
+            pendingPreviewData = previewData;
+
+            // 填充预览内容
+            document.getElementById('confirmTitle').textContent = previewData.title || '无标题';
+            document.getElementById('confirmContent').textContent =
+                (previewData.content || '').slice(0, 500) + ((previewData.content || '').length > 500 ? '...' : '');
+
+            const tagsEl = document.getElementById('confirmTags');
+            tagsEl.innerHTML = (previewData.tags || []).map(t => `<span class="tag">#${t}</span>`).join('');
+
+            const imgEl = document.getElementById('confirmImage');
+            if (previewData.image) {
+                imgEl.src = previewData.image;
+                imgEl.style.display = 'block';
+            } else {
+                imgEl.style.display = 'none';
+            }
+
+            document.getElementById('confirmModal').style.display = 'flex';
+        }
+
+        // 取消发布
+        function cancelPublish() {
+            document.getElementById('confirmModal').style.display = 'none';
+            pendingPreviewData = null;
+            showToast('已取消发布，内容保存在草稿', 'info');
+
+            // 显示草稿结果
+            showDraftResults();
+        }
+
+        // 确认发布
+        async function confirmPublish() {
+            document.getElementById('confirmModal').style.display = 'none';
+
+            // 显示正在发布
+            showToast('正在发布...', 'info');
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/workflow/publish`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        workflow_id: pendingWorkflowId
+                    })
+                });
+
+                const data = await resp.json();
+
+                if (data.status === 'published') {
+                    showToast('🎉 发布成功！', 'success');
+                    updatePublishResult(data);
+                } else {
+                    showToast(`❌ 发布失败: ${data.error || '未知错误'}`, 'error');
+                }
+            } catch (e) {
+                showToast('发布请求失败', 'error');
+            }
+
+            pendingPreviewData = null;
+        }
+
+        // 显示草稿结果
+        function showDraftResults() {
+            if (!pendingPreviewData) return;
+
+            const resultCard = document.getElementById('resultCard');
+            resultCard.style.display = 'block';
+
+            document.getElementById('titleSection').style.display = 'block';
+            document.getElementById('titleResult').textContent = pendingPreviewData.title || '无标题';
+
+            document.getElementById('contentSection').style.display = 'block';
+            document.getElementById('contentResult').textContent = pendingPreviewData.content || '';
+
+            if (pendingPreviewData.tags && pendingPreviewData.tags.length > 0) {
+                document.getElementById('tagsSection').style.display = 'block';
+                const tagsEl = document.getElementById('tagsResult');
+                tagsEl.innerHTML = pendingPreviewData.tags.map(t => `<span class="tag">#${t}</span>`).join('');
+            }
+
+            if (pendingPreviewData.image) {
+                document.getElementById('imageSection').style.display = 'block';
+                document.getElementById('coverImage').src = pendingPreviewData.image;
+            }
+
+            document.getElementById('publishSection').style.display = 'block';
+            document.getElementById('publishResult').innerHTML = `
+                📝 <strong>草稿模式</strong> - 内容未发布到小红书<br>
+                <span style="font-size: 12px; color: var(--text-secondary);">
+                    点击"发布到小红书"按钮可手动发布
+                </span>
+            `;
+        }
+
+        // 更新发布结果
+        function updatePublishResult(data) {
+            document.getElementById('publishSection').style.display = 'block';
+            const statusText = data.status === 'published'
+                ? `✅ 发布成功！<br><a href="${data.url || '#'}" target="_blank">查看笔记</a>`
+                : `❌ 发布失败: ${data.error || ''}`;
+            document.getElementById('publishResult').innerHTML = statusText;
+        }
+
+        // 检查登录状态
+        async function checkLoginStatus() {
+            try {
+                const resp = await fetch(`${API_BASE}/api/login/status`);
+                const data = await resp.json();
+
+                const statusEl = document.getElementById('loginStatus');
+                const dotEl = document.getElementById('statusDot');
+                const textEl = document.getElementById('statusText');
+
+                if (data.logged_in) {
+                    statusEl.className = 'login-status logged-in';
+                    dotEl.classList.add('online');
+                    textEl.textContent = '✅ 小红书已登录';
+                } else {
+                    statusEl.className = 'login-status not-logged-in';
+                    dotEl.classList.remove('online');
+                    textEl.textContent = '⚠️ 未登录，请先扫码';
+                }
+            } catch (e) {
+                document.getElementById('statusText').textContent = '⚠️ 无法连接服务器';
+            }
+        }
+
+        // 触发登录
+        async function triggerLogin() {
+            showToast('正在启动登录流程...', 'info');
+
+            const qrcodeContainer = document.getElementById('qrcodeContainer');
+            qrcodeContainer.style.display = 'block';
+
+            // 启动登录
+            try {
+                await fetch(`${API_BASE}/api/workflow/login`, { method: 'POST' });
+
+                // 刷新二维码
+                setTimeout(() => {
+                    document.getElementById('qrcodeImage').src =
+                        `${API_BASE}/api/workflow/qrcode/image?t=${Date.now()}`;
+                }, 1000);
+
+                // 启动轮询检查登录状态
+                const loginCheck = setInterval(async () => {
+                    await checkLoginStatus();
+                    const resp = await fetch(`${API_BASE}/api/login/status`);
+                    const data = await resp.json();
+                    if (data.logged_in) {
+                        qrcodeContainer.style.display = 'none';
+                        clearInterval(loginCheck);
+                        showToast('登录成功！', 'success');
+                    }
+                }, 3000);
+
+            } catch (e) {
+                showToast('启动登录失败', 'error');
+            }
+        }
+
+        // 更新步骤状态
+        function updateSteps(nodes) {
+            const nodeMap = {
+                'scraper': 0,
+                'analyzer': 1,
+                'generator': 2,
+                'image_generator': 3,
+                'publisher': 4
+            };
+
+            // 重置所有步骤
+            document.querySelectorAll('.step').forEach(el => {
+                el.classList.remove('completed', 'running', 'failed');
+                el.querySelector('.step-progress-bar').style.width = '0%';
+            });
+
+            // 更新已完成的步骤
+            nodes.forEach(node => {
+                const stepEl = document.getElementById(`step-${node.id}`);
+                if (stepEl) {
+                    stepEl.classList.add(node.status);
+                    stepEl.querySelector('.step-progress-bar').style.width = `${node.progress}%`;
+                }
+            });
+
+            // 计算总进度
+            const completed = nodes.filter(n => n.status === 'completed').length;
+            const progress = (completed / 5) * 100;
+            document.getElementById('progressPercent').textContent = `${Math.round(progress)}%`;
+            document.getElementById('progressBar').style.width = `${progress}%`;
+        }
+
+        // 更新结果展示
+        function updateResults(data) {
+            const resultCard = document.getElementById('resultCard');
+            resultCard.style.display = 'block';
+
+            const genData = data.generator || {};
+            const imgData = data.image_generator || {};
+            const pubData = data.publisher || {};
+
+            // 标题
+            if (genData.title) {
+                document.getElementById('titleSection').style.display = 'block';
+                document.getElementById('titleResult').textContent = genData.title;
+            }
+
+            // 正文
+            if (genData.content) {
+                document.getElementById('contentSection').style.display = 'block';
+                document.getElementById('contentResult').textContent = genData.content;
+            }
+
+            // 标签
+            if (genData.tags && genData.tags.length > 0) {
+                document.getElementById('tagsSection').style.display = 'block';
+                const tagsEl = document.getElementById('tagsResult');
+                tagsEl.innerHTML = genData.tags.map(t => `<span class="tag">#${t}</span>`).join('');
+            }
+
+            // 图片
+            if (imgData.cover) {
+                document.getElementById('imageSection').style.display = 'block';
+                document.getElementById('coverImage').src = imgData.cover;
+            }
+
+            // 发布状态
+            if (pubData.status) {
+                document.getElementById('publishSection').style.display = 'block';
+                const statusText = pubData.status === 'published' && pubData.url
+                    ? `✅ 发布成功！`
+                    : pubData.status === 'submitted'
+                        ? `⚠️ 已提交，请检查小红书是否真正发布`
+                        : `❌ 发布失败: ${pubData.message || pubData.error || ''}`;
+                document.getElementById('publishResult').innerHTML = statusText;
+                if (pubData.url) {
+                    document.getElementById('publishResult').innerHTML += `<br><a href="${pubData.url}" target="_blank">查看笔记</a>`;
+                }
+                if (pubData.stdout) {
+                    document.getElementById('publishResult').innerHTML += `<pre style="font-size:10px;margin-top:8px;max-height:100px;overflow:hidden">${pubData.stdout.slice(0, 300)}</pre>`;
+                }
+            }
+        }
+
+        // 更新当前节点显示
+        function updateCurrentNode(nodeName) {
+            const card = document.getElementById('currentNodeCard');
+            const nameEl = document.getElementById('currentNodeName');
+            const timeEl = document.getElementById('elapsedTime');
+
+            const nodeNames = {
+                'scraper': '📥 爆款采集',
+                'analyzer': '🔍 爆款分析',
+                'generator': '✍️ 文案生成',
+                'image_generator': '🖼️ 图片生成',
+                'publisher': '📤 上传发布'
+            };
+
+            if (nodeName) {
+                card.style.display = 'block';
+                nameEl.textContent = nodeNames[nodeName] || nodeName;
+
+                if (startTime) {
+                    const elapsed = Math.round((Date.now() - startTime) / 1000);
+                    const mins = Math.floor(elapsed / 60);
+                    const secs = elapsed % 60;
+                    timeEl.textContent = `已运行 ${mins}:${secs.toString().padStart(2, '0')}`;
+                }
+            } else {
+                card.style.display = 'none';
+            }
+        }
+
+        // 轮询状态
+        async function pollStatus() {
+            try {
+                const resp = await fetch(`${API_BASE}/api/workflow/status`);
+                const data = await resp.json();
+
+                updateSteps(data.nodes);
+                updateCurrentNode(data.current_node);
+
+                if (data.status === 'completed') {
+                    clearInterval(pollInterval);
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('startBtn').textContent = '再次生成';
+
+                    // 获取完整结果
+                    const fullResp = await fetch(`${API_BASE}/workflows/${data.workflow_id}`);
+                    const fullData = await fullResp.json();
+                    const results = fullData.results || {};
+
+                    pendingWorkflowId = data.workflow_id;
+
+                    // 提取预览数据
+                    const genData = results.generator || {};
+                    const imgData = results.image_generator || {};
+
+                    const previewData = {
+                        title: genData.title,
+                        content: genData.content,
+                        tags: genData.tags || [],
+                        image: imgData.cover
+                    };
+
+                    // 显示确认对话框
+                    showConfirmModal(previewData);
+
+                } else if (data.status === 'failed') {
+                    clearInterval(pollInterval);
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('startBtn').textContent = '重新生成';
+                    showToast(`❌ 失败: ${data.error}`, 'error');
+                }
+
+            } catch (e) {
+                console.error('Poll error:', e);
+            }
+        }
+
+        // 启动工作流
+        async function startWorkflow() {
+            const query = document.getElementById('searchQuery').value.trim();
+            const limit = parseInt(document.getElementById('limit').value) || 3;
+
+            if (!query) {
+                showToast('请输入关键词', 'error');
+                return;
+            }
+
+            // 禁用按钮
+            const btn = document.getElementById('startBtn');
+            btn.disabled = true;
+            btn.textContent = '生成中...';
+
+            // 隐藏之前的结果
+            document.getElementById('resultCard').style.display = 'none';
+
+            // 记录开始时间
+            startTime = Date.now();
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/workflow/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query, limit })
+                });
+
+                const data = await resp.json();
+
+                if (data.status === 'running') {
+                    showToast('🚀 工作流已启动', 'info');
+                    // 开始轮询
+                    pollInterval = setInterval(pollStatus, 2000);
+                }
+
+            } catch (e) {
+                showToast('启动失败，请检查服务器', 'error');
+                btn.disabled = false;
+                btn.textContent = '开始生成';
+            }
+        }
+
+        // 页面加载时检查登录状态
+        document.addEventListener('DOMContentLoaded', () => {
+            checkLoginStatus();
+
+            // 定期检查登录状态
+            setInterval(checkLoginStatus, 30000);
+        });
+    </script>
+</body>
+</html>

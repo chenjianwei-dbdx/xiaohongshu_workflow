@@ -345,31 +345,36 @@
         }
 
         .tag {
-            padding: 4px 12px;
-            background: var(--primary);
+            padding: 5px 12px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
             color: white;
-            border-radius: 16px;
+            border-radius: 14px;
             font-size: 12px;
+            box-shadow: 0 2px 8px rgba(254, 44, 85, 0.3);
         }
 
         /* 消息提示 */
         .toast {
             position: fixed;
-            bottom: 20px;
+            bottom: 24px;
             left: 50%;
-            transform: translateX(-50%);
-            padding: 12px 24px;
-            background: #333;
+            transform: translateX(-50%) translateY(100px);
+            padding: 14px 28px;
+            background: rgba(30, 30, 50, 0.95);
+            backdrop-filter: blur(16px);
             color: white;
-            border-radius: 8px;
+            border-radius: 12px;
             font-size: 14px;
             opacity: 0;
-            transition: opacity 0.3s;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
             z-index: 1000;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
         }
 
         .toast.show {
             opacity: 1;
+            transform: translateX(-50%) translateY(0);
         }
 
         .toast.success {
@@ -414,7 +419,8 @@
             left: 0;
             right: 0;
             bottom: 0;
-            background: rgba(0, 0, 0, 0.5);
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(8px);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -422,13 +428,16 @@
         }
 
         .confirm-modal-content {
-            background: white;
-            border-radius: 16px;
-            padding: 24px;
+            background: rgba(26, 26, 46, 0.95);
+            backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 28px;
             max-width: 500px;
             max-height: 80vh;
             overflow-y: auto;
             margin: 20px;
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
         }
 
         .confirm-modal h3 {
@@ -438,10 +447,11 @@
         }
 
         .confirm-preview {
-            background: #fafafa;
-            border-radius: 8px;
-            padding: 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 18px;
             margin-bottom: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
         }
 
         .confirm-preview-title {

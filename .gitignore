@@ -19,3 +19,15 @@ data/
 
 # OS/editor noise
 .DS_Store
+
+# Vendored third-party browser automation
+xhs-downloader/
+
+# Demo screenshots / recordings (placeholders only; real assets go in docs/)
+docs/screenshot-*.png
+docs/demo-*.gif
+
+# IDE
+.idea/
+.vscode/
+*.swp

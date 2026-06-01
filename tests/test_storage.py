@@ -107,12 +107,17 @@ class TestContentStorage:
 
     def test_save_content_with_image(self, storage, temp_root):
         """保存带图片的内容"""
+        # 创建一个临时的图片文件
+        import shutil
+        source_image = temp_root / "source_image.jpg"
+        source_image.write_bytes(b"\x89PNG\r\n\x1a\n...")  # PNG 头
+
         content = {
             "title": "穿搭分享",
             "markdown": "# 穿搭",
             "tags": ["穿搭"],
             "prompt": "image prompt",
-            "image_data": b"\x89PNG\r\n\x1a\n...",  # PNG 头
+            "image_path": str(source_image),
         }
         content_id = storage.save_content(content)
 

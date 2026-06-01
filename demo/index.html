@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>小红书爆款工作流 · 动画演示</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="bg-particles" aria-hidden="true">
+      <span class="particle" style="--x: 8%; --y: 18%; --d: 0s"></span>
+      <span class="particle" style="--x: 86%; --y: 24%; --d: 1s"></span>
+      <span class="particle" style="--x: 22%; --y: 62%; --d: 2s"></span>
+      <span class="particle" style="--x: 76%; --y: 70%; --d: 3s"></span>
+      <span class="particle" style="--x: 52%; --y: 14%; --d: 4s"></span>
+      <span class="particle" style="--x: 38%; --y: 88%; --d: 5s"></span>
+    </div>
+
+    <main class="stage-shell">
+      <header class="stage-header">
+        <h1>小红书爆款自动化工作流</h1>
+        <p>点击节点，逐步展开数据流向；主题输入 → LLM文案 → AI图片 → 平台发布，全程可见</p>
+      </header>
+
+      <section class="capability-grid" aria-label="项目能力层">
+        <div class="capability-card safety">
+          <span>主题层</span>
+          <strong>意图解析</strong>
+          <small>主题提取 / 风格路由 / 关键词权重</small>
+        </div>
+        <div class="capability-card memory">
+          <span>文案层</span>
+          <strong>MiniMax 文案</strong>
+          <small>500–800 字 / 爆款模板 / 多轮改写</small>
+        </div>
+        <div class="capability-card optimization">
+          <span>图片层</span>
+          <strong>AI 配图</strong>
+          <small>image-01 / 多尺寸 / 风格一致</small>
+        </div>
+        <div class="capability-card observability">
+          <span>发布层</span>
+          <strong>一键发布</strong>
+          <small>social-auto-upload / 草稿模式 / 定时</small>
+        </div>
+      </section>
+
+      <section class="main-container" aria-label="小红书工作流主舞台">
+        <div class="main-row">
+          <button class="node-card hidden" id="step1" type="button" style="--glow-color:#ff2442" onclick="activateStep(1, event)">
+            <span class="step">1</span>
+            <strong>创作主题</strong>
+            <small>输入关键词</small>
+            <em>点击展开</em>
+          </button>
+
+          <div class="arrow-right" id="arrow1"><span></span></div>
+
+          <button class="node-card agent-card hidden" id="step2" type="button" style="--glow-color:#ff7e5f" onclick="openGeneratorWorkflow(event)">
+            <span class="step">2</span>
+            <strong>文案生成</strong>
+            <small>MiniMax-M2.7</small>
+            <em>进入内部</em>
+          </button>
+
+          <div class="arrow-right" id="arrow2"><span></span></div>
+
+          <div class="node-card confirm-card hidden" id="step3" style="--glow-color:#fbbf24">
+            <span class="step">3</span>
+            <strong>用户确认</strong>
+            <small>确认文案</small>
+            <div class="confirm-buttons">
+              <button class="confirm-btn yes" type="button" onclick="confirmAction(true, event)">满意</button>
+              <button class="confirm-btn no" type="button" onclick="confirmAction(false, event)">重写</button>
+            </div>
+          </div>
+
+          <div class="arrow-right" id="arrow3"><span></span></div>
+
+          <button class="node-card hidden" id="step4" type="button" style="--glow-color:#a855f7" onclick="activateStep(4, event)">
+            <span class="step">4</span>
+            <strong>AI 配图</strong>
+            <small>image-01 生成</small>
+            <em>点击展开</em>
+          </button>
+
+          <div class="arrow-right" id="arrow4"><span></span></div>
+
+          <button class="node-card agent-card hidden" id="step5" type="button" style="--glow-color:#ec4899" onclick="openPublisherWorkflow(event)">
+            <span class="step">5</span>
+            <strong>一键发布</strong>
+            <small>social-auto-upload</small>
+            <em>进入内部</em>
+          </button>
+
+          <div class="arrow-right" id="arrow5"><span></span></div>
+
+          <button class="node-card hidden" id="step6" type="button" style="--glow-color:#3b82f6" onclick="activateStep(6, event)">
+            <span class="step">6</span>
+            <strong>笔记已发布</strong>
+            <small>返回链接</small>
+            <b class="complete-badge">完成</b>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 文案生成器内部工作流 -->
+    <section class="workflow-overlay" id="generatorOverlay" aria-label="文案生成器内部工作流">
+      <div class="workflow-header">
+        <h2>文案生成器 · 内部流水线</h2>
+        <button class="workflow-close" type="button" onclick="closeGeneratorWorkflow()">×</button>
+      </div>
+
+      <div class="internal-flow main-agent-flow">
+        <button class="internal-node" id="gn1" type="button" style="--glow-color:#ff2442" onclick="activateGenStep(1)">
+          <span class="in-step">1</span>
+          <strong>主题解析</strong>
+          <small>提取关键词/语气</small>
+        </button>
+
+        <div class="internal-arrow" id="ga1"><span></span><i></i></div>
+
+        <button class="internal-node" id="gn2" type="button" style="--glow-color:#fb923c" onclick="activateGenStep(2)">
+          <span class="in-step">2</span>
+          <strong>爆款模板</strong>
+          <small>套用结构/钩子</small>
+        </button>
+
+        <div class="internal-arrow" id="ga2"><span></span><i></i></div>
+
+        <button class="internal-node" id="gn3" type="button" style="--glow-color:#fbbf24" onclick="activateGenStep(3)">
+          <span class="in-step">3</span>
+          <strong>Prompt 组装</strong>
+          <small>结构化指令</small>
+        </button>
+
+        <div class="internal-arrow" id="ga3"><span></span><i></i></div>
+
+        <button class="internal-node" id="gn4" type="button" style="--glow-color:#34d399" onclick="activateGenStep(4)">
+          <span class="in-step">4</span>
+          <strong>调用 LLM</strong>
+          <small>MiniMax-M2.7</small>
+        </button>
+
+        <div class="internal-arrow" id="ga4"><span></span><i></i></div>
+
+        <button class="internal-node" id="gn5" type="button" style="--glow-color:#00d4ff" onclick="activateGenStep(5)">
+          <span class="in-step">5</span>
+          <strong>长度校验</strong>
+          <small>500–800 字</small>
+        </button>
+
+        <div class="branch-zone" id="genBranchZone">
+          <div class="branch-title">校验分支</div>
+          <div class="branch-lines">
+            <button class="branch-result success" type="button" onclick="showGenBranch('success')">
+              <span>字数达标</span>
+              <strong>进入用户确认</strong>
+            </button>
+            <button class="branch-result missing" type="button" onclick="showGenBranch('missing')">
+              <span>字数不足</span>
+              <strong>回流补写</strong>
+            </button>
+            <button class="branch-result retry" type="button" onclick="showGenBranch('retry')">
+              <span>API 报错</span>
+              <strong>重试/降级</strong>
+            </button>
+          </div>
+        </div>
+
+        <div class="feedback-node" id="genFeedbackNode">
+          <span class="feedback-route">↩ 改写回流</span>
+          <strong>前端用户改写</strong>
+          <small>补充要点 / 调整语气 / 替换关键词</small>
+          <button type="button" onclick="supplementRewrite()">补充完整</button>
+        </div>
+      </div>
+
+      <div class="return-arrow" id="genReturnArrow">
+        <span></span>
+      </div>
+    </section>
+
+    <!-- 发布器内部工作流 -->
+    <section class="workflow-overlay" id="publisherOverlay" aria-label="一键发布内部工作流">
+      <div class="workflow-header">
+        <h2>一键发布 · 内部流水线</h2>
+        <button class="workflow-close" type="button" onclick="closePublisherWorkflow()">×</button>
+      </div>
+
+      <div class="internal-flow">
+        <button class="internal-node" id="pn1" type="button" style="--glow-color:#f472b6" onclick="activatePubStep(1)">
+          <span class="in-step">1</span>
+          <strong>登录态</strong>
+          <small>检查 Cookie</small>
+        </button>
+        <div class="internal-arrow" id="pa1"><span></span><i></i></div>
+        <button class="internal-node" id="pn2" type="button" style="--glow-color:#fb7185" onclick="activatePubStep(2)">
+          <span class="in-step">2</span>
+          <strong>账号选择</strong>
+          <small>多账号切换</small>
+        </button>
+        <div class="internal-arrow" id="pa2"><span></span><i></i></div>
+        <button class="internal-node" id="pn3" type="button" style="--glow-color:#a855f7" onclick="activatePubStep(3)">
+          <span class="in-step">3</span>
+          <strong>上传图片</strong>
+          <small>OSS 通道</small>
+        </button>
+        <div class="internal-arrow" id="pa3"><span></span><i></i></div>
+        <button class="internal-node" id="pn4" type="button" style="--glow-color:#34d399" onclick="activatePubStep(4)">
+          <span class="in-step">4</span>
+          <strong>提交笔记</strong>
+          <small>标题/正文/话题</small>
+        </button>
+        <div class="internal-arrow" id="pa4"><span></span><i></i></div>
+        <button class="internal-node" id="pn5" type="button" style="--glow-color:#00d4ff" onclick="activatePubStep(5)">
+          <span class="in-step">✓</span>
+          <strong>返回链接</strong>
+          <small>URL/ID 回调</small>
+        </button>
+      </div>
+    </section>
+
+    <div class="status-bar" id="statusBar">点击第 1 步开始演示</div>
+    <div class="metrics-panel" aria-label="可观测指标">
+      <span>链路追踪：XHS-FLOW-001</span>
+      <span>延迟：<b id="metricLatency">0ms</b></span>
+      <span>Token：<b id="metricCost">0</b></span>
+      <span>重试：<b id="metricRetry">0</b></span>
+      <span>节点：<b id="metricTool">空闲</b></span>
+      <span>状态：<b id="metricState">待启动</b></span>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

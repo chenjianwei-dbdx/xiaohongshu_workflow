@@ -81,16 +81,11 @@ class StorageManager:
 
         if "image_path" in content and content["image_path"]:
             source_image = Path(content["image_path"])
-            # 如果 image_content_id 存在就用它，否则从 image_path 中提取
-            if "image_content_id" in content:
-                image_filename = f"{content['image_content_id']}.jpg"
-            else:
-                # 从路径中提取文件名（不含扩展名）作为 image_content_id
-                image_filename = source_image.stem + ".jpg"
             if source_image.exists():
                 import shutil
-                shutil.copy(source_image, content_dir / image_filename)
-                meta["image_path"] = image_filename
+                # 总是使用 image.jpg 作为保存的文件名
+                shutil.copy(source_image, content_dir / "image.jpg")
+                meta["image_path"] = "image.jpg"
                 meta["has_image"] = True
 
         manifest = self._load_manifest()

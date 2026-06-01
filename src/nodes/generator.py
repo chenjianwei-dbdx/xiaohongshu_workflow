@@ -1,44 +1,40 @@
-"""节点3：文案生成 - 基于分析报告生成新文案"""
+"""节点1：文案生成 - 基于用户主题生成小红书文案"""
 
 import httpx
 import json
 import re
-from typing import Any
-
 from .base import BaseNode, NodeResult
 
 
-GENERATION_PROMPT = """你是一个小红书内容创作者。请根据以下分析报告，生成一篇新的小红书帖子文案。
-
-## 爆款规律分析
-{analysis}
+GENERATION_PROMPT = """你是一个专业的小红书内容创作者。
 
 ## 任务
-1. 生成一个吸引人的标题
-2. 写一篇符合爆款规律的正文
-3. 选择合适的标签
-4. 给出图片生成提示词
+根据用户提供的创作需求，生成一篇新的小红书帖子文案。
 
 ## 要求
-- 标题要有吸引力，能引发好奇或共鸣
-- 正文结构清晰，语言生动
-- 标签选择热门且相关
-- 图片提示词要描述清晰，风格统一
+- 标题要有吸引力，能引发好奇或共鸣，15-30字以内
+- 正文 500-800 字，结构清晰，语言生动，符合小红书风格
+- 标签选择热门且相关的，5-8个
+- 封面主题用2-4个关键词描述画面核心元素
 
 ## 输出格式
 请以 JSON 格式输出，包含以下字段：
 - title: 标题
 - content: 正文内容
 - tags: 标签列表
-- image_prompts: 图片生成提示词列表
+- cover_theme: 封面主题（2-4个关键词，描述画面核心元素）
 - style: 风格类型
+- image_count: 需要生成的图片数量（1-3张）
+
+## 创作主题
+{topic}
 """
 
 
 class GeneratorNode(BaseNode):
     """文案生成节点
 
-    基于爆款分析报告，使用 MiniMax LLM 生成新的小红书帖子文案
+    基于用户主题，使用 MiniMax LLM 生成新的小红书帖子文案。
     """
 
     BASE_URL = "https://api.minimaxi.com/v1"
@@ -53,73 +49,113 @@ class GeneratorNode(BaseNode):
 
         Args:
             input_data: {
-                "patterns": {...},
-                "recommendations": {...},
-                "style": "干货分享型"  # 可选
+                "topic": "用户输入的创作主题",
+                "style": "干货分享型"        # 可选
             }
         """
-        patterns = input_data.get("patterns", {})
-        recommendations = input_data.get("recommendations", {})
+        topic = (
+            input_data.get("topic")
+            or input_data.get("query")
+            or input_data.get("user_requirement")
+            or ""
+        )
         style = input_data.get("style", "干货分享型")
 
+        if not topic:
+            return NodeResult.failure(error="请输入创作主题")
+
         try:
-            # 构建分析内容
-            analysis = self._format_analysis(patterns, recommendations, style)
-            prompt = GENERATION_PROMPT.format(analysis=analysis)
+            prompt = GENERATION_PROMPT.format(topic=f"【创作主题】：{topic}\n【内容风格】：{style}")
 
             # 调用 LLM
             content_text = await self._call_llm(prompt)
 
             # 解析结果
             result = self._parse_generation(content_text)
-            result["source_analysis"] = "基于爆款规律分析生成"
+            result["topic"] = topic
+            result["source_analysis"] = "基于用户主题生成"
+
+            # 如果没有 cover_theme，根据内容生成一个
+            if not result.get("cover_theme"):
+                result["cover_theme"] = self._generate_cover_theme(result.get("title", ""), result.get("content", ""))
 
             return NodeResult.success(data=result)
 
         except Exception as e:
             return NodeResult.failure(error=str(e))
 
-    def _format_analysis(self, patterns: dict, recommendations: dict, style: str) -> str:
-        """格式化分析内容"""
-        return f"""爆款规律：
-- 标题模板：{', '.join(patterns.get('title_templates', []))}
-- 内容结构：{patterns.get('content_structure', '')}
-- 标签频率：{patterns.get('tags_frequency', {})}
-- 封面风格：{patterns.get('image_style', '')}
+    def _generate_cover_theme(self, title: str, content: str) -> str:
+        """在模型未返回 cover_theme 时，从标题和正文生成兜底封面主题。"""
+        text = f"{title} {content}".strip()
+        if not text:
+            return "小红书封面、生活方式、清新自然"
 
-推荐策略：
-- 目标标签：{', '.join(recommendations.get('target_tags', []))}
-- 风格指导：{recommendations.get('style_guide', '')}
+        keywords = []
+        for token in re.split(r"[\s，。！？、,.!?\n]+", text):
+            token = token.strip("#：:「」《》“”\"'")
+            if 2 <= len(token) <= 12 and token not in keywords:
+                keywords.append(token)
+            if len(keywords) >= 4:
+                break
 
-内容风格：{style}
-"""
+        return "、".join(keywords) if keywords else "小红书封面、生活方式、清新自然"
 
     async def _call_llm(self, prompt: str) -> str:
         """调用 MiniMax LLM"""
-        if not self.api_key or self.api_key == "test_key":
-            # 测试模式，返回模拟生成结果
+        import os
+        api_key = os.environ.get("MINIMAX_API_KEY") or self.api_key
+
+        if api_key == "test_key":
+            print("[Generator] API key not configured, using mock")
             return self._get_mock_generation()
+        if not api_key:
+            raise RuntimeError("MINIMAX_API_KEY 未配置，无法生成文案")
 
         headers = {
-            "Authorization": f"Bearer {self.api_key}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
 
         payload = {
-            "model": "abab6.5-chat",
+            "model": "MiniMax-M2.7",
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.8,
         }
 
-        response = await self.client.post(
-            f"{self.BASE_URL}/text/chatcompletion_v2",
-            headers=headers,
-            json=payload
-        )
+        print(f"[Generator] Calling MiniMax API with prompt length: {len(prompt)}")
 
-        response.raise_for_status()
-        data = response.json()
-        return data["choices"][0]["message"]["content"]
+        try:
+            response = await self.client.post(
+                f"{self.BASE_URL}/text/chatcompletion_v2",
+                headers=headers,
+                json=payload,
+                timeout=60.0
+            )
+            print(f"[Generator] API response status: {response.status_code}")
+
+            if response.status_code != 200:
+                print(f"[Generator] API error: {response.text[:200]}")
+                raise RuntimeError(f"MiniMax 文案生成失败: HTTP {response.status_code}")
+
+            data = response.json()
+
+            # 检查 API 返回错误
+            base_resp = data.get("base_resp", {})
+            if base_resp.get("status_code") and base_resp["status_code"] != 0:
+                print(f"[Generator] API status_code error: {base_resp}")
+                raise RuntimeError(f"MiniMax 文案生成失败: {base_resp}")
+
+            choices = data.get("choices")
+            if not choices or not choices[0]:
+                print("[Generator] No choices in response")
+                raise RuntimeError("MiniMax 文案生成失败: 响应缺少 choices")
+
+            content = choices[0]["message"]["content"]
+            print(f"[Generator] Received response length: {len(content)}")
+            return content
+        except Exception as e:
+            print(f"[Generator] Exception: {e}")
+            raise
 
     def _parse_generation(self, text: str) -> dict:
         """解析 LLM 输出"""
@@ -136,7 +172,8 @@ class GeneratorNode(BaseNode):
             "title": "高中数学学习技巧分享",
             "content": "今天分享三个提高数学成绩的学习方法...",
             "tags": ["高中数学", "学习技巧", "干货"],
-            "image_prompts": ["清新教育风格，数学公式在书本上"],
+            "cover_theme": "数学、笔记、阳光",
+            "image_count": 2,
             "style": "干货分享型"
         }
 
@@ -144,11 +181,9 @@ class GeneratorNode(BaseNode):
         """返回模拟生成结果用于测试"""
         return json.dumps({
             "title": "高中数学从60到130分，我只用了这3步",
-            "content": "很多人问我数学怎么提分，其实关键在于方法。今天分享三个我亲测有效的技巧...",
-            "tags": ["高中数学", "学习技巧", "逆袭", "干货"],
-            "image_prompts": [
-                "清新教育风格，数学公式浮现在书本上，阳光色调",
-                "学生认真学习的场景，暖色调，激励感"
-            ],
+            "content": "很多人问我数学怎么提分，其实关键在于方法。今天分享三个我亲测有效的技巧...\n\n第一，整理错题本。不是抄题目，而是分析错因。第二，刷题要有针对性，别盲目刷。第三，考前复习要抓重点。这三个方法坚持一个月，提分30+不是问题！\n\n💡 记住：方法比努力更重要！",
+            "tags": ["高中数学", "学习技巧", "逆袭", "干货", "提分"],
+            "cover_theme": "逆袭、数学、窗边学习",
+            "image_count": 2,
             "style": "干货分享型"
         })

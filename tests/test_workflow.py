@@ -326,7 +326,7 @@ class TestWorkflowEngine:
         from src.registry import get_registry
         registry = get_registry()
         nodes = registry.list_nodes()
-        expected_nodes = ["scraper", "analyzer", "generator", "image_generator", "publisher"]
+        expected_nodes = ["generator", "image_generator", "publisher"]
         for node in expected_nodes:
             assert node in nodes
 
@@ -335,7 +335,7 @@ class TestWorkflowEngine:
         from src.workflow import WorkflowEngine
         engine = WorkflowEngine()
         assert engine.status == "idle"
-        assert len(engine.nodes) >= 5
+        assert len(engine.nodes) >= 3
 
     def test_workflow_create(self):
         """测试创建工作流"""
@@ -346,14 +346,14 @@ class TestWorkflowEngine:
             name="测试工作流",
             scrape={"mode": "search", "query": "测试"},
             analyze={},
-            generate={},
-            image={},
-            publish={"account": "test"}
+            generate={"minimax_api_key": "test_key"},
+            image={"minimax_api_key": "test_key"},
+            publish={"account": "default"}
         )
         state = engine.create_workflow(config)
         assert state.workflow_id.startswith("wf_")
         assert state.status == "pending"
-        assert len(engine.node_instances) == 5
+        assert len(engine.node_instances) == 3
 
     @pytest.mark.asyncio
     async def test_workflow_run(self):
@@ -365,17 +365,15 @@ class TestWorkflowEngine:
             name="测试工作流",
             scrape={"mode": "search", "query": "测试", "limit": 3},
             analyze={},
-            generate={},
-            image={},
-            publish={"account": "test"}
+            generate={"minimax_api_key": "test_key"},
+            image={"minimax_api_key": "test_key"},
+            publish={"account": "default"}
         )
         state = engine.create_workflow(config)
         result = await engine.run({"mode": "search", "query": "测试", "limit": 2})
 
         # 应该成功完成所有节点
         assert result.status == "completed"
-        assert "scraper" in result.results
-        assert "analyzer" in result.results
         assert "generator" in result.results
         assert "image_generator" in result.results
         assert "publisher" in result.results
@@ -385,9 +383,16 @@ class TestWorkflowEngine:
         from src.workflow import WorkflowEngine
         from src.models import WorkflowConfig
         engine = WorkflowEngine()
-        config = WorkflowConfig(name="测试", scrape={}, analyze={}, generate={}, image={}, publish={})
+        config = WorkflowConfig(
+            name="测试",
+            scrape={},
+            analyze={},
+            generate={"minimax_api_key": "test_key"},
+            image={"minimax_api_key": "test_key"},
+            publish={},
+        )
         engine.create_workflow(config)
 
-        # scraper 节点应该返回 notes
-        result = engine.get_node_result("scraper")
+        # 未运行的节点应该返回空结果
+        result = engine.get_node_result("generator")
         assert isinstance(result, dict)

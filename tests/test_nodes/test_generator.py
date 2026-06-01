@@ -15,41 +15,32 @@ def test_generator_node_init(generator_node):
 @pytest.mark.asyncio
 async def test_generator_with_analysis(generator_node):
     result = await generator_node.execute({
-        "patterns": {
-            "title_templates": ["技巧分享", "学习方法"],
-            "content_structure": "总分总结构"
-        },
-        "recommendations": {
-            "target_tags": ["高中数学", "学习技巧"],
-            "style_guide": "清新、实用"
-        }
+        "topic": "高中数学学习技巧"
     })
     assert result.success
     data = result.data
     assert "title" in data
     assert "content" in data
     assert "tags" in data
-    assert "image_prompts" in data
+    assert "cover_theme" in data or "image_prompts" in data
 
 
 @pytest.mark.asyncio
 async def test_generator_output_fields(generator_node):
     result = await generator_node.execute({
-        "patterns": {"title_templates": ["技巧"], "content_structure": ""},
-        "recommendations": {"target_tags": ["数学"], "style_guide": ""}
+        "topic": "数学提分方法"
     })
     assert result.success
     data = result.data
     assert isinstance(data.get("tags", []), list)
-    assert isinstance(data.get("image_prompts", []), list)
     assert "source_analysis" in data
+    assert ("cover_theme" in data) or ("image_prompts" in data)
 
 
 @pytest.mark.asyncio
 async def test_generator_with_style(generator_node):
     result = await generator_node.execute({
-        "patterns": {},
-        "recommendations": {},
+        "topic": "职场沟通技巧",
         "style": "经验分享型"
     })
     assert result.success

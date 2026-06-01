@@ -33,12 +33,15 @@ async def test_image_gen_with_prompts(image_gen_node):
 
 @pytest.mark.asyncio
 async def test_image_gen_no_prompts(image_gen_node):
+    # 没有 image_prompts 时，会根据 cover_theme 或 title/content 生成
     result = await image_gen_node.execute({
-        "title": "测试",
-        "image_prompts": []
+        "title": "测试标题",
+        "content": "测试内容",
+        "cover_theme": "学习、窗边"
     })
-    assert result.success is False
-    assert "No image prompts" in result.error
+    assert result.success
+    assert "cover" in result.data
+    assert "prompts_used" in result.data
 
 
 @pytest.mark.asyncio

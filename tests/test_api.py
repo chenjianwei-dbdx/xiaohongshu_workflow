@@ -357,7 +357,7 @@ class TestNodeAPI:
         assert response.status_code == 200
         data = response.json()
         assert "nodes" in data
-        assert len(data["nodes"]) >= 5
+        assert len(data["nodes"]) >= 3
 
     def test_list_nodes_in_workflow(self, client):
         """测试列出工作流节点"""
@@ -375,9 +375,9 @@ class TestNodeAPI:
 
     def test_get_node_config(self, client):
         """测试获取节点配置模板"""
-        response = client.get("/nodes/scraper/config")
+        response = client.get("/nodes/generator/config")
         assert response.status_code == 200
         data = response.json()
         assert "node" in data
-        assert data["node"] == "scraper"
+        assert data["node"] == "generator"
         assert "config" in data

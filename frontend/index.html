@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>小红书爆款自动化工作流</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.net.min.js"></script>
     <style>
         :root {
             --primary: #fe2c55;
@@ -336,12 +336,16 @@
         .qrcode-container {
             text-align: center;
             padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
         }
 
         .qrcode-container img {
             max-width: 250px;
             border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            display: block;
+            margin: 0 auto;
         }
 
         /* 标签 */
@@ -513,8 +517,15 @@
     <div id="vanta-bg"></div>
     <div class="container">
         <header>
-            <h1>🎯 小红书爆款自动化工作流</h1>
-            <p>AI 驱动的内容创作与发布系统</p>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h1>🎯 小红书爆款自动化工作流</h1>
+                    <p>AI 驱动的内容创作与发布系统</p>
+                </div>
+                <button id="vantaToggle" onclick="toggleVanta()" style="padding: 8px 12px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: rgba(255,255,255,0.7); font-size: 12px; cursor: pointer;">
+                    🎨 背景动画
+                </button>
+            </div>
         </header>
 
         <!-- 登录状态 -->
@@ -527,29 +538,40 @@
         </div>
 
         <!-- 二维码区域 -->
-        <div id="qrcodeContainer" class="card" style="display: none;">
-            <div class="qrcode-container">
-                <p style="margin-bottom: 16px; color: var(--text-secondary);">请使用小红书 APP 扫码登录</p>
-                <img id="qrcodeImage" src="" alt="登录二维码">
-                <p style="margin-top: 12px; font-size: 12px; color: var(--text-secondary);">
+        <div id="qrcodeOverlay" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 999;"></div>
+        <div id="qrcodeContainer" class="card" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 1000; min-width: 320px;">
+            <div style="text-align: center;">
+                <h3 style="color: #fff; margin-bottom: 20px;">📱 请使用小红书 APP 扫码登录</h3>
+                <div id="qrcodeLoading" style="width: 220px; height: 220px; margin: 0 auto; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.05); border-radius: 12px;">
+                    <span style="color: rgba(255,255,255,0.6); font-size: 14px;">加载中...</span>
+                </div>
+                <img id="qrcodeImage" src="" alt="登录二维码" style="width: 220px; height: 220px; object-fit: contain; border: 3px solid rgba(255,255,255,0.15); border-radius: 12px; display: none; margin: 0 auto; background: #fff;">
+                <p style="margin-top: 20px; color: rgba(255,255,255,0.8); font-size: 14px;">
+                    打开小红书APP → 左上角扫一扫
+                </p>
+                <p style="margin-top: 8px; color: rgba(255,255,255,0.5); font-size: 12px;">
                     扫码后请耐心等待，登录成功会自动关闭
                 </p>
+                <button onclick="closeQrcode()" style="margin-top: 20px; padding: 10px 24px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: #fff; cursor: pointer; font-size: 14px;">关闭</button>
             </div>
         </div>
 
+        <script>
+        function closeQrcode() {
+            document.getElementById('qrcodeContainer').style.display = 'none';
+            document.getElementById('qrcodeOverlay').style.display = 'none';
+        }
+        </script>
+
         <!-- 工作流卡片 -->
         <div class="card">
-            <div class="card-title">🚀 启动工作流</div>
+            <div class="card-title">🚀 创作需求输入</div>
 
             <div class="input-group">
-                <input type="text" id="searchQuery" placeholder="输入关键词，如：高中数学、学习方法" value="学习方法">
-                <input type="number" id="limit" placeholder="采集数" value="3" style="width: 80px; font-size: 12px;" title="采集爆款笔记数量">
+                <input type="text" id="searchQuery" placeholder="输入创作主题，例如：高中数学学习技巧、家居好物分享..." value="" style="flex: 1;">
                 <button class="btn btn-primary" id="startBtn" onclick="startWorkflow()">
                     开始生成
                 </button>
-            </div>
-            <div style="font-size: 12px; color: var(--text-secondary); margin-top: 8px;">
-                💡 关键词用于搜索爆款笔记，数字表示采集数量
             </div>
         </div>
 
@@ -567,16 +589,6 @@
             <div class="card-title">📊 工作流进度</div>
 
             <div class="workflow-steps">
-                <div class="step" id="step-scraper">
-                    <div class="step-icon">📥</div>
-                    <div class="step-name">爆款采集</div>
-                    <div class="step-progress"><div class="step-progress-bar" style="width: 0%"></div></div>
-                </div>
-                <div class="step" id="step-analyzer">
-                    <div class="step-icon">🔍</div>
-                    <div class="step-name">爆款分析</div>
-                    <div class="step-progress"><div class="step-progress-bar" style="width: 0%"></div></div>
-                </div>
                 <div class="step" id="step-generator">
                     <div class="step-icon">✍️</div>
                     <div class="step-name">文案生成</div>
@@ -666,19 +678,65 @@
     <div id="toast" class="toast"></div>
 
     <script>
-        // Vanta Net 背景初始化
-        VANTA.NET({
-            el: "#vanta-bg",
-            color: 0xfe2c55,
-            backgroundColor: 0x1a1a2e,
-            points: 80,
-            maxDistance: 150,
-            spacing: 15,
-            showDots: false
-        });
+        // API 基础 URL - 必须在最前面定义
+        var API_BASE = window.location.protocol === 'file:'
+            ? 'http://localhost:5555'
+            : window.location.protocol + '//' + window.location.host;
 
-        // API 基础 URL
-        const API_BASE = 'http://localhost:5555';
+        // Vanta 控制
+        let vantaEffect = null;
+        let vantaEnabled = localStorage.getItem('vantaEnabled') !== 'false'; // 默认开启
+
+        function toggleVanta() {
+            vantaEnabled = !vantaEnabled;
+            localStorage.setItem('vantaEnabled', vantaEnabled);
+
+            const bg = document.getElementById('vanta-bg');
+            const btn = document.getElementById('vantaToggle');
+
+            if (vantaEnabled) {
+                initVanta();
+                btn.textContent = '🎨 背景动画 ●';
+                btn.style.background = 'rgba(254, 44, 85, 0.3)';
+            } else {
+                if (vantaEffect) {
+                    vantaEffect.destroy();
+                    vantaEffect = null;
+                }
+                bg.innerHTML = '';
+                bg.style.background = 'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)';
+                btn.textContent = '🎨 背景动画 ○';
+                btn.style.background = 'rgba(255,255,255,0.1)';
+            }
+        }
+
+        function initVanta() {
+            if (typeof VANTA === 'undefined') return;
+
+            const bg = document.getElementById('vanta-bg');
+            bg.innerHTML = '';
+
+            vantaEffect = VANTA.NET({
+                el: "#vanta-bg",
+                color: 0xfe2c55,
+                backgroundColor: 0x1a1a2e,
+                points: 10,  // 降低到10个粒子
+                maxDistance: 120,
+                spacing: 12,
+                showDots: false,
+                mouseControls: false,
+                touchControls: false
+            });
+        }
+
+        // Vanta 背景初始化
+        if (vantaEnabled) {
+            initVanta();
+            document.getElementById('vantaToggle').textContent = '🎨 背景动画 ●';
+            document.getElementById('vantaToggle').style.background = 'rgba(254, 44, 85, 0.3)';
+        } else {
+            document.getElementById('vantaToggle').textContent = '🎨 背景动画 ○';
+        }
 
         // 轮询状态
         let pollInterval = null;
@@ -806,6 +864,7 @@
         async function checkLoginStatus() {
             try {
                 const resp = await fetch(`${API_BASE}/api/login/status`);
+                if (!resp.ok) throw new Error('Status not ok');
                 const data = await resp.json();
 
                 const statusEl = document.getElementById('loginStatus');
@@ -822,52 +881,113 @@
                     textEl.textContent = '⚠️ 未登录，请先扫码';
                 }
             } catch (e) {
-                document.getElementById('statusText').textContent = '⚠️ 无法连接服务器';
+                document.getElementById('statusText').textContent = `⚠️ 无法连接服务器（${API_BASE}）`;
             }
+        }
+
+        async function loadQrcodeImageWithRetry(maxAttempts = 20) {
+            const qrcodeImage = document.getElementById('qrcodeImage');
+            const qrcodeLoading = document.getElementById('qrcodeLoading');
+
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                const imageUrl = `${API_BASE}/api/workflow/qrcode/image?t=${Date.now()}`;
+
+                try {
+                    await new Promise((resolve, reject) => {
+                        const probe = new Image();
+                        probe.onload = resolve;
+                        probe.onerror = reject;
+                        probe.src = imageUrl;
+                    });
+
+                    qrcodeImage.src = imageUrl;
+                    qrcodeLoading.style.display = 'none';
+                    qrcodeImage.style.display = 'block';
+                    return true;
+                } catch (e) {
+                    qrcodeLoading.innerHTML = `<span style="color: rgba(255,255,255,0.6); font-size: 13px;">正在等待二维码...<br>${attempt}/${maxAttempts}</span>`;
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+            }
+
+            qrcodeLoading.innerHTML = '<span style="color: rgba(255,255,255,0.5); font-size: 13px;">二维码生成超时<br>请确认服务已启动</span>';
+            return false;
         }
 
         // 触发登录
         async function triggerLogin() {
+            const loginUrl = `${API_BASE}/api/workflow/login`;
+            console.log('API_BASE:', API_BASE);
+            console.log('Login URL:', loginUrl);
             showToast('正在启动登录流程...', 'info');
 
             const qrcodeContainer = document.getElementById('qrcodeContainer');
+            const qrcodeOverlay = document.getElementById('qrcodeOverlay');
+            const qrcodeImage = document.getElementById('qrcodeImage');
+            const qrcodeLoading = document.getElementById('qrcodeLoading');
+
             qrcodeContainer.style.display = 'block';
+            qrcodeOverlay.style.display = 'block';
+
+            // 显示加载中，隐藏图片
+            qrcodeLoading.style.display = 'flex';
+            qrcodeImage.style.display = 'none';
+
+            // 图片加载完成后切换显示
+            qrcodeImage.onload = function() {
+                qrcodeLoading.style.display = 'none';
+                qrcodeImage.style.display = 'block';
+            };
+            qrcodeImage.onerror = function() {
+                qrcodeImage.style.display = 'none';
+            };
 
             // 启动登录
             try {
-                await fetch(`${API_BASE}/api/workflow/login`, { method: 'POST' });
+                const resp = await fetch(loginUrl, { method: 'POST' });
+                console.log('Response status:', resp.status);
+                console.log('Response type:', resp.type);
+                const text = await resp.text();
+                console.log('Login response:', text);
+                if (!resp.ok) throw new Error('Login API failed: ' + text);
+                const data = JSON.parse(text);
+                showToast(data.message || '已启动登录', 'info');
 
-                // 刷新二维码
-                setTimeout(() => {
-                    document.getElementById('qrcodeImage').src =
-                        `${API_BASE}/api/workflow/qrcode/image?t=${Date.now()}`;
-                }, 1000);
+                // 登录进程需要一点时间产出二维码，轮询到图片可加载后再展示。
+                loadQrcodeImageWithRetry();
 
                 // 启动轮询检查登录状态
                 const loginCheck = setInterval(async () => {
-                    await checkLoginStatus();
-                    const resp = await fetch(`${API_BASE}/api/login/status`);
-                    const data = await resp.json();
-                    if (data.logged_in) {
-                        qrcodeContainer.style.display = 'none';
-                        clearInterval(loginCheck);
-                        showToast('登录成功！', 'success');
+                    try {
+                        await checkLoginStatus();
+                        const resp = await fetch(`${API_BASE}/api/login/status`);
+                        if (!resp.ok) return;
+                        const text = await resp.text();
+                        if (!text.startsWith('<')) {
+                            const data = JSON.parse(text);
+                            if (data.logged_in) {
+                                closeQrcode();
+                                clearInterval(loginCheck);
+                                showToast('登录成功！', 'success');
+                            }
+                        }
+                    } catch (e) {
+                        console.error('Login check error:', e);
                     }
                 }, 3000);
 
             } catch (e) {
-                showToast('启动登录失败', 'error');
+                console.error('Login error:', e);
+                showToast('启动登录失败: ' + e.message, 'error');
             }
         }
 
         // 更新步骤状态
         function updateSteps(nodes) {
             const nodeMap = {
-                'scraper': 0,
-                'analyzer': 1,
-                'generator': 2,
-                'image_generator': 3,
-                'publisher': 4
+                'generator': 0,
+                'image_generator': 1,
+                'publisher': 2
             };
 
             // 重置所有步骤
@@ -887,7 +1007,8 @@
 
             // 计算总进度
             const completed = nodes.filter(n => n.status === 'completed').length;
-            const progress = (completed / 5) * 100;
+            const total = nodes.length || 3;
+            const progress = (completed / total) * 100;
             document.getElementById('progressPercent').textContent = `${Math.round(progress)}%`;
             document.getElementById('progressBar').style.width = `${progress}%`;
         }
@@ -931,6 +1052,8 @@
                 document.getElementById('publishSection').style.display = 'block';
                 const statusText = pubData.status === 'published' && pubData.url
                     ? `✅ 发布成功！`
+                    : pubData.status === 'draft'
+                        ? `📝 草稿已生成，等待确认发布`
                     : pubData.status === 'submitted'
                         ? `⚠️ 已提交，请检查小红书是否真正发布`
                         : `❌ 发布失败: ${pubData.message || pubData.error || ''}`;
@@ -951,8 +1074,6 @@
             const timeEl = document.getElementById('elapsedTime');
 
             const nodeNames = {
-                'scraper': '📥 爆款采集',
-                'analyzer': '🔍 爆款分析',
                 'generator': '✍️ 文案生成',
                 'image_generator': '🖼️ 图片生成',
                 'publisher': '📤 上传发布'
@@ -1023,10 +1144,9 @@
         // 启动工作流
         async function startWorkflow() {
             const query = document.getElementById('searchQuery').value.trim();
-            const limit = parseInt(document.getElementById('limit').value) || 3;
 
             if (!query) {
-                showToast('请输入关键词', 'error');
+                showToast('请输入创作主题', 'error');
                 return;
             }
 
@@ -1045,13 +1165,20 @@
                 const resp = await fetch(`${API_BASE}/api/workflow/start`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ query, limit })
+                    body: JSON.stringify({ query, dry_run: true })
                 });
 
                 const data = await resp.json();
 
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    btn.disabled = false;
+                    btn.textContent = '开始生成';
+                    return;
+                }
+
                 if (data.status === 'running') {
-                    showToast('🚀 工作流已启动', 'info');
+                    showToast(`🚀 正在为「${query}」生成内容`, 'info');
                     // 开始轮询
                     pollInterval = setInterval(pollStatus, 2000);
                 }

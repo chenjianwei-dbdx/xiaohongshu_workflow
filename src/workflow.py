@@ -248,6 +248,9 @@ from .models import WorkflowState, WorkflowConfig
 from .registry import get_registry, setup_default_nodes
 
 
+WORKFLOW_NODE_ORDER = ["generator", "image_generator", "publisher"]
+
+
 class WorkflowEngine:
     """工作流引擎 - 编排和管理工作流执行"""
 
@@ -293,17 +296,14 @@ class WorkflowEngine:
 
     def _init_nodes(self, config: WorkflowConfig):
         """初始化节点实例"""
-        node_order = ["scraper", "analyzer", "generator", "image_generator", "publisher"]
-
         config_map = {
-            "scraper": config.scrape,
-            "analyzer": config.analyze,
             "generator": config.generate,
             "image_generator": config.image,
             "publisher": config.publish
         }
 
-        for node_name in node_order:
+        self.node_instances = {}
+        for node_name in WORKFLOW_NODE_ORDER:
             node_config = config_map.get(node_name, {})
             factory = self.registry.get(node_name)
             if factory:
@@ -318,14 +318,14 @@ class WorkflowEngine:
         workflow.status = "running"
         workflow.updated_at = dt.now()
 
-        # 定义节点顺序和连接
-        node_order = ["scraper", "analyzer", "generator", "image_generator", "publisher"]
-
         # 数据流
         current_data = input_data or {}
+        topic = current_data.get("topic") or current_data.get("query")
+        if topic:
+            current_data = {**current_data, "topic": topic}
 
         try:
-            for node_name in node_order:
+            for node_name in WORKFLOW_NODE_ORDER:
                 workflow.current_node = node_name
 
                 node = self.node_instances.get(node_name)
@@ -344,7 +344,6 @@ class WorkflowEngine:
                     workflow.updated_at = dt.now()
                     return workflow
 
-                # 保留 generator 节点的 title/content 等关键数据
                 if node_name == "generator":
                     current_data = result.data.copy()
                 elif node_name == "image_generator":
@@ -355,6 +354,18 @@ class WorkflowEngine:
                     current_data = merged
                 else:
                     current_data = result.data
+
+                # 检查 publisher 节点是否成功（包括草稿模式）
+                if node_name == "publisher":
+                    pub_data = result.data
+                    status = pub_data.get("status", "") if pub_data else ""
+                    # published 或 draft 都算成功
+                    is_success = "published" in status or "draft" in status
+                    if not is_success:
+                        workflow.status = "failed"
+                        workflow.error = f"发布失败: {pub_data.get('error', '未知错误') if pub_data else '未知错误'}"
+                        workflow.updated_at = dt.now()
+                        return workflow
 
             # 所有节点成功
             workflow.status = "completed"

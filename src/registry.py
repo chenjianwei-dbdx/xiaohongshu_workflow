@@ -1,9 +1,8 @@
 """节点注册表 - 管理所有可用节点"""
 
+from pathlib import Path
 from typing import Callable, Optional, Dict, Any
 
-from .nodes.scraper import ScraperNode
-from .nodes.analyzer import AnalyzerNode
 from .nodes.generator import GeneratorNode
 from .nodes.image_gen import ImageGenNode
 from .nodes.publisher import PublisherNode
@@ -55,23 +54,6 @@ def setup_default_nodes():
     registry = get_registry()
 
     registry.register(
-        "scraper",
-        lambda config: ScraperNode(
-            mcp_url=config.get("mcp_url", "http://127.0.0.1:8080"),
-            cookie=config.get("cookie", "")
-        ),
-        config={"mcp_url": "http://127.0.0.1:8080"}
-    )
-
-    registry.register(
-        "analyzer",
-        lambda config: AnalyzerNode(
-            minimax_api_key=config.get("minimax_api_key", "")
-        ),
-        config={"minimax_api_key": ""}
-    )
-
-    registry.register(
         "generator",
         lambda config: GeneratorNode(
             minimax_api_key=config.get("minimax_api_key", "")
@@ -83,7 +65,7 @@ def setup_default_nodes():
         "image_generator",
         lambda config: ImageGenNode(
             minimax_api_key=config.get("minimax_api_key", ""),
-            output_dir=config.get("output_dir")
+            output_dir=Path(config.get("output_dir", "data/images"))
         ),
         config={"output_dir": "data/images"}
     )
@@ -91,10 +73,11 @@ def setup_default_nodes():
     registry.register(
         "publisher",
         lambda config: PublisherNode(
-            sau_path=config.get("sau_path", "~/projects/social-auto-upload"),
-            account=config.get("account", "default")
+            sau_path=config.get("sau_path"),
+            account=config.get("account"),
+            dry_run=config.get("dry_run", True)  # 默认草稿模式
         ),
-        config={"sau_path": "~/projects/social-auto-upload", "account": "default"}
+        config={"sau_path": None, "account": None, "dry_run": True}
     )
 
 

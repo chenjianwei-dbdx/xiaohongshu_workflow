@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Runtime data and generated assets
+data/
+
+# Local tool state
+.gstack/
+.superpowers/
+
+# OS/editor noise
+.DS_Store

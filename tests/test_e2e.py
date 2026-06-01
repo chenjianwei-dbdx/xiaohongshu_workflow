@@ -19,9 +19,9 @@ async def test_full_workflow_execution():
         name="E2E测试工作流",
         scrape={"mode": "search", "query": "高中数学", "limit": 3},
         analyze={},
-        generate={},
-        image={},
-        publish={"account": "test"}
+        generate={"minimax_api_key": "test_key"},
+        image={"minimax_api_key": "test_key"},
+        publish={"account": "default"}  # 使用已登录的 default 账号
     )
 
     # 3. 创建工作流
@@ -39,14 +39,6 @@ async def test_full_workflow_execution():
 
     # 5. 验证结果
     print(f"✅ 工作流状态: {result.status}")
-
-    # 节点执行顺序: scraper -> analyzer -> generator -> image_generator -> publisher
-    assert "scraper" in result.results, "scraper 节点应该执行"
-    print(f"✅ scraper 节点完成，返回 {len(result.results['scraper'].get('notes', []))} 条笔记")
-
-    assert "analyzer" in result.results, "analyzer 节点应该执行"
-    assert "patterns" in result.results["analyzer"], "analyzer 应该返回分析报告"
-    print(f"✅ analyzer 节点完成")
 
     assert "generator" in result.results, "generator 节点应该执行"
     assert "title" in result.results["generator"], "generator 应该返回标题"
@@ -101,8 +93,8 @@ async def test_workflow_node_by_node():
         name="逐节点测试",
         scrape={},
         analyze={},
-        generate={},
-        image={},
+        generate={"minimax_api_key": "test_key"},
+        image={"minimax_api_key": "test_key"},
         publish={}
     )
 
@@ -111,18 +103,8 @@ async def test_workflow_node_by_node():
     # 逐节点执行
     input_data = {"mode": "search", "query": "测试", "limit": 2}
 
-    # scraper
-    scraper_result = await engine.run_node("scraper", input_data)
-    assert "notes" in scraper_result
-    print(f"✅ scraper 返回 {len(scraper_result['notes'])} 条笔记")
-
-    # analyzer
-    analyzer_result = await engine.run_node("analyzer", scraper_result)
-    assert "patterns" in analyzer_result
-    print(f"✅ analyzer 返回分析报告")
-
     # generator
-    generator_result = await engine.run_node("generator", analyzer_result)
+    generator_result = await engine.run_node("generator", {"topic": "测试"})
     assert "title" in generator_result
     print(f"✅ generator 生成标题: {generator_result['title']}")
 
@@ -165,8 +147,6 @@ def test_workflow_engine_creation():
 
     assert engine.status == "idle"
     assert len(engine.nodes) > 0
-    assert "scraper" in engine.nodes
-    assert "analyzer" in engine.nodes
     assert "generator" in engine.nodes
     assert "image_generator" in engine.nodes
     assert "publisher" in engine.nodes
@@ -180,8 +160,8 @@ def test_workflow_state_initialization():
         name="状态测试",
         scrape={},
         analyze={},
-        generate={},
-        image={},
+        generate={"minimax_api_key": "test_key"},
+        image={"minimax_api_key": "test_key"},
         publish={}
     )
 
